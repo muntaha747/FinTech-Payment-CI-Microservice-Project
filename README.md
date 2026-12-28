@@ -1,4 +1,4 @@
-<div align="center">
+# golang
 
 # 💳 FinTech Payment Service — CI
 
@@ -6,7 +6,6 @@
 
 ![Go](https://img.shields.io/badge/Go-1.23-00ADD8?style=for-the-badge&logo=go) ![MySQL](https://img.shields.io/badge/MySQL-RDS-4479A1?style=for-the-badge&logo=mysql) ![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions) ![ECR](https://img.shields.io/badge/ECR-fintech-paymentservice-FF9900?style=for-the-badge&logo=amazonaws)
 
-</div>
 
 ---
 
@@ -88,7 +87,7 @@ DB_HOST=mysql-svc DB_NAME=paymentdb DB_USERNAME=payment DB_PASSWORD=... go run .
 - ⭐ Clean architecture: domain, service, repository, HTTP layers
 - ⭐ Same pipeline standard as every FinTech microservice
 
----
+* [Set up project integrations](https://gitlab.com/wezvaprojects/buildpipeline/backend/golang/-/settings/integrations)
 
 <div align="center">
 
