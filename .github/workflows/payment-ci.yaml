@@ -1,0 +1,73 @@
+name: Payment CI
+
+on:
+  push:
+    branches: [feature]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+    inputs:
+      TEST_ENVIRONMENT:
+        description: Test environment
+        required: false
+        default: functional
+        type: string
+
+# needed so the image-build job can sign in to AWS
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+
+########################################################
+# JOB 1: BUILD, TEST AND SECURITY SCANS
+########################################################
+  build:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'closed' ||
+      (github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'feature' && github.event.pull_request.base.ref == 'main')
+    uses: muntaha747/FinTech-Github-Actions-Workflows-Reuseables/.github/workflows/go-build.yaml@main
+    with:
+      sonar-project-key:  muntaha747_fintech-payment-ci-microservice
+      sonar-project-name: FinTech-Payment-CI-MicroService
+    secrets:
+      SONARCLOUD: ${{ secrets.SONARCLOUD }}
+
+########################################################
+# JOB 2: IMAGE BUILD, SCAN AND PUSH DOCKER IMAGE
+########################################################
+  image-build:
+    needs: build
+    # Image push only on feature push, manual run, or merged PR - not on open PRs
+    if: >-
+      github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.merged == true
+    uses: muntaha747/FinTech-Github-Actions-Workflows-Reuseables/.github/workflows/container-image.yaml@main
+    with:
+      ecr-repo:          fintech-paymentservice
+      s3-reports-bucket: fintech-cicd-reports-bucket
+      s3-reports-folder: fintech-payment-microservice-cicd
+    secrets:
+      AWS_OIDC_ROLE_ARN: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+
+########################################################
+# JOB 3: CD DEPLOY
+########################################################
+  deploy:
+    needs: image-build
+    if: >-
+      github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.merged == true
+    uses: muntaha747/FinTech-Github-Actions-Workflows-Reuseables/.github/workflows/cd-repo-trigger.yaml@main
+    with:
+      cd-repo:          muntaha747/FinTech-Payment-CD-Microservice-Project
+      tag:              ${{ needs.image-build.outputs.tag }}
+      ecr-repo:         fintech-paymentservice
+      test-environment: ${{ inputs.TEST_ENVIRONMENT || 'functional' }}
+    secrets:
+      GH_PAT: ${{ secrets.GH_PAT }}
