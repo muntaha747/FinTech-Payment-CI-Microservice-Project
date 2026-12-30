@@ -36,16 +36,16 @@ jobs:
     secrets:
       SONARCLOUD: ${{ secrets.SONARCLOUD }}
 
-########################################################
+##########################################################
 # JOB 2: IMAGE BUILD, SCAN AND PUSH DOCKER IMAGE
-########################################################
+##########################################################
   image-build:
     needs: build
     # Image push only on feature push, manual run, or merged PR - not on open PRs
     if: >-
       github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
-      github.event.pull_request.merged == true
+       (github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'feature' && github.event.pull_request.base.ref == 'main')
     uses: muntaha747/FinTech-Github-Actions-Workflows-Reuseables/.github/workflows/container-image.yaml@main
     with:
       ecr-repo:          fintech-payment
@@ -62,7 +62,7 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
-      github.event.pull_request.merged == true
+      (github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'feature' && github.event.pull_request.base.ref == 'main')
     uses: muntaha747/FinTech-Github-Actions-Workflows-Reuseables/.github/workflows/cd-repo-trigger.yaml@main
     with:
       cd-repo:          muntaha747/FinTech-Payment-CD-Microservice-Project

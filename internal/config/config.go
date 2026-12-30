@@ -27,6 +27,16 @@ type Config struct {
 	DBName     string
 	DBUsername string
 	DBPassword string
+
+	// Kafka (MSK). No bootstrap servers = event publishing disabled,
+	// so local runs and tests need no broker.
+	KafkaBootstrapServers []string
+	KafkaTopic            string
+	KafkaSecurityProtocol string // PLAINTEXT (local) or SSL (MSK TLS)
+
+	// Valkey (ElastiCache). ValkeyAddr empty = cache disabled.
+	ValkeyAddr string // host:port
+	CacheTTL   time.Duration
 }
 
 // Load reads and validates configuration. Invalid values fail fast at
@@ -41,6 +51,9 @@ func Load() (Config, error) {
 		EnableDebugEndpoints: false,
 		DBPort:               3306,
 		DBName:               "paymentdb",
+		KafkaTopic:           "payment-events",
+		KafkaSecurityProtocol: "PLAINTEXT",
+		CacheTTL:             5 * time.Minute,
 	}
 
 	if v := strings.TrimSpace(os.Getenv("PORT")); v != "" {
@@ -103,6 +116,48 @@ func Load() (Config, error) {
 	}
 	if cfg.DBHost != "" && cfg.DBUsername == "" {
 		return Config{}, fmt.Errorf("DB_USERNAME is required when DB_HOST is set")
+	}
+
+	// Kafka: comma-separated host:port list, e.g. MSK bootstrap brokers.
+	for _, broker := range strings.Split(os.Getenv("KAFKA_BOOTSTRAP_SERVERS"), ",") {
+		if broker = strings.TrimSpace(broker); broker != "" {
+			cfg.KafkaBootstrapServers = append(cfg.KafkaBootstrapServers, broker)
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("KAFKA_TOPIC")); v != "" {
+		cfg.KafkaTopic = v
+	}
+	if v := strings.TrimSpace(os.Getenv("KAFKA_SECURITY_PROTOCOL")); v != "" {
+		cfg.KafkaSecurityProtocol = strings.ToUpper(v)
+	}
+	switch cfg.KafkaSecurityProtocol {
+	case "PLAINTEXT", "SSL", "TLS":
+	default:
+		return Config{}, fmt.Errorf("KAFKA_SECURITY_PROTOCOL must be PLAINTEXT or SSL, got %q", cfg.KafkaSecurityProtocol)
+	}
+
+	// Valkey: VALKEY_ADDR (host:port) wins; otherwise VALKEY_HOST +
+	// VALKEY_PORT (default 6379). Neither set = cache disabled.
+	cfg.ValkeyAddr = strings.TrimSpace(os.Getenv("VALKEY_ADDR"))
+	if cfg.ValkeyAddr == "" {
+		if host := strings.TrimSpace(os.Getenv("VALKEY_HOST")); host != "" {
+			port := 6379
+			if v := strings.TrimSpace(os.Getenv("VALKEY_PORT")); v != "" {
+				parsed, err := strconv.Atoi(v)
+				if err != nil || parsed < 1 || parsed > 65535 {
+					return Config{}, fmt.Errorf("VALKEY_PORT must be a number between 1 and 65535, got %q", v)
+				}
+				port = parsed
+			}
+			cfg.ValkeyAddr = fmt.Sprintf("%s:%d", host, port)
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("CACHE_TTL")); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("CACHE_TTL must be a positive duration like 5m, got %q", v)
+		}
+		cfg.CacheTTL = d
 	}
 
 	return cfg, nil
