@@ -48,7 +48,7 @@ jobs:
       github.event.pull_request.merged == true
     uses: muntaha747/FinTech-Github-Actions-Workflows-Reuseables/.github/workflows/container-image.yaml@main
     with:
-      ecr-repo:          fintech-paymentservice
+      ecr-repo:          fintech-payment
       s3-reports-bucket: fintech-cicd-reports-bucket
       s3-reports-folder: fintech-payment-microservice-cicd
     secrets:
